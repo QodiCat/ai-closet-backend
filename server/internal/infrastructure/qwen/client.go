@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
-	"os"
 	"strings"
 	"time"
 )
@@ -18,26 +16,9 @@ type Client struct {
 	HTTP                   *http.Client
 }
 
-// Share the connection pool across recognition and recommendation requests.
-var transport = func() *http.Transport {
-	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.Proxy = func(req *http.Request) (*url.URL, error) {
-		raw := os.Getenv("QWEN_PROXY")
-		if raw == "" {
-			return http.ProxyFromEnvironment(req)
-		}
-		proxy, err := url.Parse(raw)
-		if err != nil || proxy.Host == "" || (proxy.Scheme != "http" && proxy.Scheme != "https") {
-			return nil, fmt.Errorf("invalid QWEN_PROXY")
-		}
-		return proxy, nil
-	}
-	return t
-}()
-
 func New(baseURL, key, model string) *Client {
 	return &Client{BaseURL: strings.TrimRight(baseURL, "/"), APIKey: key, Model: model,
-		HTTP: &http.Client{Transport: transport, Timeout: 120 * time.Second}}
+		HTTP: &http.Client{Timeout: 120 * time.Second}}
 }
 
 // CompleteJSON uses Alibaba Cloud's compatible chat API, with server-side credentials.

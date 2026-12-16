@@ -11,7 +11,7 @@ if [[ -s api.pid ]]; then
     exit 1
   fi
 fi
-# The API loads ALIYUN_OSS_PROXY from .env unless already exported.
+# The API loads HTTPS_PROXY from .env unless already exported.
 nohup setsid ./bin/api 9>&- </dev/null >>logs/api.log 2>&1 &
 pid=$!
 echo "$pid" > api.pid
