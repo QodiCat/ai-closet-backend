@@ -1,0 +1,34 @@
+# Deployment archives and release snapshots
+/releases/
+/ai-closet-server.tar.gz
+/.update.lock
+
+# Local configuration and credentials
+.env*
+!.env.example
+*.pem
+*.key
+
+# Backend build products and runtime state
+/server/bin/
+/server/api
+/server/logs/
+/server/data/
+/server/internal/bootstrap/data/
+/server/.taskdiag/
+*.pid
+*.log
+/server/*.lock
+*.sqlite*
+*.db
+*.db-*
+
+# Go test output
+*.test
+coverage.out
+coverage.html
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
