@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"ai-closet-server/internal/httpapi"
 	"ai-closet-server/internal/models"
@@ -83,12 +84,13 @@ func RegisterRoutes(router *gin.Engine, db *gorm.DB, verifier *Verifier) {
 			nickname = strings.Split(email, "@")[0]
 		}
 		user := models.User{ID: newSecureID("user"), Email: email, PasswordHash: string(hash), Nickname: nickname, LoginType: "email", StylePreferences: "[]", CreatedAt: now, UpdatedAt: now}
-		session := newSession(user.ID)
+		var session models.Session
 		if err := verifier.Register(email, req.Code, func() error {
 			return db.Transaction(func(tx *gorm.DB) error {
-				if err := tx.Create(&user).Error; err != nil {
+				if err := insertRegisteredUser(tx, &user); err != nil {
 					return err
 				}
+				session = newSession(user.ID)
 				return tx.Create(&session).Error
 			})
 		}); err != nil {
@@ -173,4 +175,33 @@ func bearer(value string) string {
 		return value[len(prefix):]
 	}
 	return ""
+}
+
+// Older installations share a serial users table with two required legacy fields.
+func insertRegisteredUser(tx *gorm.DB, user *models.User) error {
+	if tx.Dialector.Name() != "postgres" {
+		return tx.Create(user).Error
+	}
+	var legacy bool
+	if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='users'::regclass AND attname='id' AND atttypid IN ('integer'::regtype,'bigint'::regtype))`).Scan(&legacy).Error; err != nil {
+		return err
+	}
+	if !legacy {
+		return tx.Create(user).Error
+	}
+	// Keep the legacy password disabled so a password reset cannot leave a second usable hash.
+	row := struct {
+		models.User
+		Username       string
+		HashedPassword string
+	}{*user, fmt.Sprintf("%.24s", user.ID), "!"}
+	row.ID = ""
+	if err := tx.Table("users").Omit("ID").Clauses(clause.Returning{Columns: []clause.Column{{Name: "id"}}}).Create(&row).Error; err != nil {
+		return err
+	}
+	if row.ID == "" {
+		return errors.New("missing generated user ID")
+	}
+	user.ID = row.ID
+	return nil
 }

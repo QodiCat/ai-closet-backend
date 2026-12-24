@@ -1,13 +1,11 @@
 package mailer
 
 import (
-	"crypto/tls"
 	"fmt"
 	"mime"
-	"net"
 	"net/mail"
 	"net/smtp"
-	"strconv"
+	"os"
 	"strings"
 	"time"
 
@@ -29,7 +27,7 @@ func (s *Sender) connect() (*smtp.Client, error) {
 	if _, err := mail.ParseAddress(c.FromEmail); err != nil {
 		return nil, fmt.Errorf("invalid FROM_EMAIL")
 	}
-	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 15 * time.Second}, "tcp", net.JoinHostPort(c.SMTPServer, strconv.Itoa(c.SMTPPort)), &tls.Config{ServerName: c.SMTPServer, MinVersion: tls.VersionTLS12})
+	conn, err := dialSMTP(c.SMTPServer, os.Getenv("HTTPS_PROXY"))
 	if err != nil {
 		return nil, fmt.Errorf("SMTP TLS connection: %w", err)
 	}
